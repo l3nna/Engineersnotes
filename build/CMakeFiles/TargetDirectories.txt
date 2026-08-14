@@ -1,0 +1,5 @@
+D:/Engineersnotes/build/CMakeFiles/EngineerNotebook.dir
+D:/Engineersnotes/build/CMakeFiles/edit_cache.dir
+D:/Engineersnotes/build/CMakeFiles/rebuild_cache.dir
+D:/Engineersnotes/build/CMakeFiles/EngineerNotebook_autogen_timestamp_deps.dir
+D:/Engineersnotes/build/CMakeFiles/EngineerNotebook_autogen.dir

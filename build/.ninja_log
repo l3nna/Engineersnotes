@@ -1,0 +1,15 @@
+# ninja log v7
+8	116	8083758338452380	EngineerNotebook_autogen/timestamp	f32c98a6e43247a
+8	116	8083758338452380	EngineerNotebook_autogen/mocs_compilation.cpp	f32c98a6e43247a
+8	116	8083758338452380	D:/Engineersnotes/build/EngineerNotebook_autogen/timestamp	f32c98a6e43247a
+8	116	8083758338452380	D:/Engineersnotes/build/EngineerNotebook_autogen/mocs_compilation.cpp	f32c98a6e43247a
+166	245	8083756261876794	CMakeFiles/EngineerNotebook.dir/EngineerNotebook_autogen/mocs_compilation.cpp.obj	678e9eaa59d57bd
+8	1809	8083758814535955	CMakeFiles/EngineerNotebook.dir/src/MainWindow.cpp.obj	f3a05f20049706ce
+171	1991	8083756261924056	CMakeFiles/EngineerNotebook.dir/src/main.cpp.obj	a375f1d6da851cc4
+2013	2199	8083756280324860	EngineerNotebook.exe	1b9acaf8f981a81
+8	116	8083759500049072	EngineerNotebook_autogen/timestamp	f32c98a6e43247a
+8	116	8083759500049072	EngineerNotebook_autogen/mocs_compilation.cpp	f32c98a6e43247a
+8	116	8083759500049072	D:/Engineersnotes/build/EngineerNotebook_autogen/timestamp	f32c98a6e43247a
+8	116	8083759500049072	D:/Engineersnotes/build/EngineerNotebook_autogen/mocs_compilation.cpp	f32c98a6e43247a
+116	2218	8083759501131660	CMakeFiles/EngineerNotebook.dir/src/Canvas/BlueprintCanvas.cpp.obj	66f590731f9aed81
+2218	2415	8083759522152486	EngineerNotebook.exe	c4e858f55067c77c
