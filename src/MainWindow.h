@@ -12,6 +12,7 @@ private:
     void setupMenuBar();
     void setupUI();
     void setupStyle();
+    void setupStatusBar();
 };
 
-#endif
+#endif // MAINWINDOW_H
