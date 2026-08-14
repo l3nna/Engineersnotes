@@ -1,17 +1,21 @@
 #include "MainWindow.h"
 #include "Canvas/BlueprintCanvas.h"
-
-#include <QFrame>
+#include <QFileDialog>
+#include <QMessageBox>
+#include <QFile>
+#include <QJsonDocument>
+#include <QJsonObject>
+#include <QWidget>
 #include <QHBoxLayout>
-#include <QLabel>
-#include <QMenu>
-#include <QMenuBar>
-#include <QPushButton>
-#include <QToolBar>
 #include <QVBoxLayout>
-#include <QStatusBar>
-#include <QSizePolicy>
+#include <QLabel>
+#include <QPushButton>
+#include <QFrame>
+#include <QMenuBar>
+#include <QMenu>
 #include <QAction>
+#include <QButtonGroup>
+#include <QFileInfo>
 
 // ============================================================
 // Constructor
@@ -21,507 +25,704 @@ MainWindow::MainWindow(QWidget *parent)
     : QMainWindow(parent)
 {
     setWindowTitle("EngineerNotebook");
+
     resize(1400, 900);
 
-    setupMenuBar();
     setupUI();
-    setupStatusBar();
-    setupStyle();
 }
 
 // ============================================================
-// Menu Bar
-// ============================================================
-
-void MainWindow::setupMenuBar()
-{
-    QMenu *fileMenu = menuBar()->addMenu("File");
-    QMenu *editMenu = menuBar()->addMenu("Edit");
-    QMenu *viewMenu = menuBar()->addMenu("View");
-    QMenu *insertMenu = menuBar()->addMenu("Insert");
-    QMenu *toolsMenu = menuBar()->addMenu("Tools");
-
-    // File
-    fileMenu->addAction("New Project");
-    fileMenu->addAction("Open Project");
-    fileMenu->addAction("Save Project");
-
-    fileMenu->addSeparator();
-
-    fileMenu->addAction("Exit", this, &QWidget::close);
-
-    // Edit
-    editMenu->addAction("Undo");
-    editMenu->addAction("Redo");
-
-    editMenu->addSeparator();
-
-    editMenu->addAction("Cut");
-    editMenu->addAction("Copy");
-    editMenu->addAction("Paste");
-
-    // View
-    viewMenu->addAction("Zoom In");
-    viewMenu->addAction("Zoom Out");
-    viewMenu->addAction("Reset Zoom");
-
-    // Insert
-    insertMenu->addAction("Text");
-    insertMenu->addAction("Line");
-    insertMenu->addAction("Rectangle");
-    insertMenu->addAction("Circle");
-    insertMenu->addAction("Image");
-
-    // Tools
-    toolsMenu->addAction("Settings");
-}
-
-// ============================================================
-// Main UI
+// Setup UI
 // ============================================================
 
 void MainWindow::setupUI()
 {
+    // --------------------------------------------------------
+    // Central Widget
+    // --------------------------------------------------------
+
     QWidget *centralWidget = new QWidget(this);
+
     setCentralWidget(centralWidget);
 
-    QHBoxLayout *mainLayout = new QHBoxLayout(centralWidget);
+    // --------------------------------------------------------
+    // Main Layout
+    // --------------------------------------------------------
+
+    QVBoxLayout *mainLayout =
+        new QVBoxLayout(centralWidget);
 
     mainLayout->setContentsMargins(0, 0, 0, 0);
     mainLayout->setSpacing(0);
 
     // ========================================================
-    // LEFT SIDEBAR
+    // TOP BAR
     // ========================================================
 
-    QFrame *sidebar = new QFrame();
+    QFrame *topBar =
+        new QFrame(centralWidget);
 
-    sidebar->setObjectName("sidebar");
-    sidebar->setFixedWidth(260);
+    topBar->setFixedHeight(60);
 
-    QVBoxLayout *sidebarLayout = new QVBoxLayout(sidebar);
+    topBar->setObjectName("topBar");
 
-    sidebarLayout->setContentsMargins(18, 20, 18, 20);
-    sidebarLayout->setSpacing(8);
+    QHBoxLayout *topLayout =
+        new QHBoxLayout(topBar);
 
-    // Application title
+    topLayout->setContentsMargins(
+        20,
+        0,
+        20,
+        0
+    );
 
-    QLabel *appTitle = new QLabel("ENGINEER");
-    appTitle->setObjectName("appTitle");
+    topLayout->setSpacing(10);
 
-    QLabel *appSubtitle = new QLabel("NOTEBOOK");
-    appSubtitle->setObjectName("appSubtitle");
+    // --------------------------------------------------------
+    // Application Title
+    // --------------------------------------------------------
 
-    sidebarLayout->addWidget(appTitle);
-    sidebarLayout->addWidget(appSubtitle);
+    QLabel *title =
+        new QLabel("ENGINEER NOTEBOOK");
 
-    sidebarLayout->addSpacing(25);
+    title->setObjectName("appTitle");
 
-    // Workspace
+    topLayout->addWidget(title);
 
-    QLabel *workspaceLabel = new QLabel("WORKSPACE");
-    workspaceLabel->setObjectName("sectionLabel");
+    topLayout->addStretch();
 
-    sidebarLayout->addWidget(workspaceLabel);
-
-    QPushButton *newProjectButton =
-        new QPushButton("+   New Project");
-
-    newProjectButton->setObjectName("newProjectButton");
-
-    sidebarLayout->addWidget(newProjectButton);
-
-    sidebarLayout->addSpacing(18);
-
-    // Projects
-
-    QLabel *projectsLabel = new QLabel("PROJECTS");
-    projectsLabel->setObjectName("sectionLabel");
-
-    sidebarLayout->addWidget(projectsLabel);
-
-    QPushButton *robotButton =
-        new QPushButton("▸   Robot");
-
-    QPushButton *electronicsButton =
-        new QPushButton("▸   Electronics");
-
-    QPushButton *physicsButton =
-        new QPushButton("▸   Physics");
-
-    robotButton->setObjectName("projectButton");
-    electronicsButton->setObjectName("projectButton");
-    physicsButton->setObjectName("projectButton");
-
-    sidebarLayout->addWidget(robotButton);
-    sidebarLayout->addWidget(electronicsButton);
-    sidebarLayout->addWidget(physicsButton);
-
-    sidebarLayout->addSpacing(18);
-
-    // Pages
-
-    QLabel *pagesLabel = new QLabel("PAGES");
-    pagesLabel->setObjectName("sectionLabel");
-
-    sidebarLayout->addWidget(pagesLabel);
-
-    QPushButton *overviewButton =
-        new QPushButton("   Overview");
-
-    QPushButton *circuitButton =
-        new QPushButton("   Circuit");
-
-    QPushButton *notesButton =
-        new QPushButton("   Notes");
-
-    overviewButton->setObjectName("pageButton");
-    circuitButton->setObjectName("pageButton");
-    notesButton->setObjectName("pageButton");
-
-    sidebarLayout->addWidget(overviewButton);
-    sidebarLayout->addWidget(circuitButton);
-    sidebarLayout->addWidget(notesButton);
-
-    sidebarLayout->addStretch();
-
-    // Version
-
-    QLabel *versionLabel =
-        new QLabel("ENGINEERNOTEBOOK  •  v0.1");
-
-    versionLabel->setObjectName("versionLabel");
-
-    sidebarLayout->addWidget(versionLabel);
-
-    // ========================================================
-    // MAIN CANVAS AREA
-    // ========================================================
-
-    QFrame *mainArea = new QFrame();
-
-    mainArea->setObjectName("mainArea");
-
-    QVBoxLayout *mainAreaLayout = new QVBoxLayout(mainArea);
-
-    mainAreaLayout->setContentsMargins(0, 0, 0, 0);
-    mainAreaLayout->setSpacing(0);
-
-    // ========================================================
-    // TOOLBAR
-    // ========================================================
-
-    QFrame *toolbar = new QFrame();
-
-    toolbar->setObjectName("toolbar");
-    toolbar->setFixedHeight(52);
-
-    QHBoxLayout *toolbarLayout = new QHBoxLayout(toolbar);
-
-    toolbarLayout->setContentsMargins(16, 8, 16, 8);
-    toolbarLayout->setSpacing(6);
+    // --------------------------------------------------------
+    // Tool Buttons
+    // --------------------------------------------------------
 
     QPushButton *selectButton =
-        new QPushButton("Select");
+        new QPushButton("SELECT");
 
     QPushButton *drawButton =
-        new QPushButton("Draw");
+        new QPushButton("DRAW");
 
     QPushButton *lineButton =
-        new QPushButton("Line");
+        new QPushButton("LINE");
 
-    QPushButton *textButton =
-        new QPushButton("Text");
-
-    QPushButton *shapeButton =
-        new QPushButton("Shape");
+    selectButton->setCheckable(true);
+    drawButton->setCheckable(true);
+    lineButton->setCheckable(true);
 
     selectButton->setObjectName("toolButton");
     drawButton->setObjectName("toolButton");
     lineButton->setObjectName("toolButton");
-    textButton->setObjectName("toolButton");
-    shapeButton->setObjectName("toolButton");
 
-    toolbarLayout->addWidget(selectButton);
-    toolbarLayout->addWidget(drawButton);
-    toolbarLayout->addWidget(lineButton);
-    toolbarLayout->addWidget(textButton);
-    toolbarLayout->addWidget(shapeButton);
+    // --------------------------------------------------------
+    // Button Group
+    // --------------------------------------------------------
 
-    toolbarLayout->addStretch();
+    QButtonGroup *toolGroup =
+        new QButtonGroup(this);
 
-    QLabel *documentName =
-        new QLabel("Untitled Project");
+    toolGroup->setExclusive(true);
 
-    documentName->setObjectName("documentName");
+    toolGroup->addButton(selectButton);
+    toolGroup->addButton(drawButton);
+    toolGroup->addButton(lineButton);
 
-    toolbarLayout->addWidget(documentName);
+    // SELECT is default
+    selectButton->setChecked(true);
 
-    mainAreaLayout->addWidget(toolbar);
+    topLayout->addWidget(selectButton);
+    topLayout->addWidget(drawButton);
+    topLayout->addWidget(lineButton);
+
+    mainLayout->addWidget(topBar);
+
+    // ========================================================
+    // CONTENT AREA
+    // ========================================================
+
+    QHBoxLayout *contentLayout =
+        new QHBoxLayout();
+
+    contentLayout->setContentsMargins(
+        0,
+        0,
+        0,
+        0
+    );
+
+    contentLayout->setSpacing(0);
+
+    mainLayout->addLayout(contentLayout);
+
+    // ========================================================
+    // LEFT SIDEBAR
+    // ========================================================
+
+    QFrame *sidebar =
+        new QFrame(centralWidget);
+
+    sidebar->setFixedWidth(220);
+
+    sidebar->setObjectName("sidebar");
+
+    QVBoxLayout *sidebarLayout =
+        new QVBoxLayout(sidebar);
+
+    sidebarLayout->setContentsMargins(
+        15,
+        20,
+        15,
+        20
+    );
+
+    sidebarLayout->setSpacing(10);
+
+    // --------------------------------------------------------
+    // Project Label
+    // --------------------------------------------------------
+
+    QLabel *projectLabel =
+        new QLabel("PROJECT");
+
+    projectLabel->setObjectName(
+        "sectionLabel"
+    );
+
+    sidebarLayout->addWidget(
+        projectLabel
+    );
+
+    // --------------------------------------------------------
+    // Project Buttons
+    // --------------------------------------------------------
+
+    QPushButton *newProjectButton =
+        new QPushButton("+  New Project");
+
+    QPushButton *openProjectButton =
+        new QPushButton("   Open Project");
+
+    QPushButton *saveProjectButton =
+        new QPushButton("   Save Project");
+
+    newProjectButton->setObjectName(
+        "sidebarButton"
+    );
+
+    openProjectButton->setObjectName(
+        "sidebarButton"
+    );
+
+    saveProjectButton->setObjectName(
+        "sidebarButton"
+    );
+
+    sidebarLayout->addWidget(
+        newProjectButton
+    );
+
+    sidebarLayout->addWidget(
+        openProjectButton
+    );
+
+    sidebarLayout->addWidget(
+        saveProjectButton
+    );
+
+    // --------------------------------------------------------
+    // Separator
+    // --------------------------------------------------------
+
+    QFrame *separator =
+        new QFrame();
+
+    separator->setFrameShape(
+        QFrame::HLine
+    );
+
+    separator->setObjectName(
+        "separator"
+    );
+
+    sidebarLayout->addWidget(
+        separator
+    );
+
+    // --------------------------------------------------------
+    // Tools
+    // --------------------------------------------------------
+
+    QLabel *toolsLabel =
+        new QLabel("TOOLS");
+
+    toolsLabel->setObjectName(
+        "sectionLabel"
+    );
+
+    sidebarLayout->addWidget(
+        toolsLabel
+    );
+
+    QPushButton *selectToolButton =
+        new QPushButton("Select");
+
+    QPushButton *drawToolButton =
+        new QPushButton("Free Draw");
+
+    QPushButton *lineToolButton =
+        new QPushButton("Line");
+
+    selectToolButton->setObjectName(
+        "sidebarButton"
+    );
+
+    drawToolButton->setObjectName(
+        "sidebarButton"
+    );
+
+    lineToolButton->setObjectName(
+        "sidebarButton"
+    );
+
+    sidebarLayout->addWidget(
+        selectToolButton
+    );
+
+    sidebarLayout->addWidget(
+        drawToolButton
+    );
+
+    sidebarLayout->addWidget(
+        lineToolButton
+    );
+
+    sidebarLayout->addStretch();
+
+    // --------------------------------------------------------
+    // Status
+    // --------------------------------------------------------
+
+    QLabel *statusLabel =
+        new QLabel("READY");
+
+    statusLabel->setObjectName(
+        "statusLabel"
+    );
+
+    sidebarLayout->addWidget(
+        statusLabel
+    );
+
+    contentLayout->addWidget(
+        sidebar
+    );
 
     // ========================================================
     // BLUEPRINT CANVAS
     // ========================================================
 
     BlueprintCanvas *canvas =
-        new BlueprintCanvas();
+        new BlueprintCanvas(centralWidget);
 
-    canvas->setObjectName("blueprintCanvas");
+    canvas->setObjectName(
+        "blueprintCanvas"
+    );
 
-    mainAreaLayout->addWidget(canvas);
+    contentLayout->addWidget(
+        canvas,
+        1
+    );
 
     // ========================================================
-    // ADD TO MAIN WINDOW
+    // TOOL CONNECTIONS
     // ========================================================
 
-    mainLayout->addWidget(sidebar);
-    mainLayout->addWidget(mainArea);
-}
+    // --------------------------------------------------------
+    // Top SELECT button
+    // --------------------------------------------------------
 
-// ============================================================
-// Status Bar
-// ============================================================
+    connect(
+        selectButton,
+        &QPushButton::clicked,
+        this,
+        [canvas]()
+        {
+            canvas->setTool(
+                BlueprintCanvas::Tool::Select
+            );
+        }
+    );
 
-void MainWindow::setupStatusBar()
-{
-    QLabel *coordinates =
-        new QLabel("X: 0.00    Y: 0.00");
+    // --------------------------------------------------------
+    // Top DRAW button
+    // --------------------------------------------------------
 
-    coordinates->setObjectName("statusText");
+    connect(
+        drawButton,
+        &QPushButton::clicked,
+        this,
+        [canvas]()
+        {
+            canvas->setTool(
+                BlueprintCanvas::Tool::Draw
+            );
+        }
+    );
 
-    QLabel *grid =
-        new QLabel("GRID: 10 mm");
+    // --------------------------------------------------------
+    // Top LINE button
+    // --------------------------------------------------------
 
-    grid->setObjectName("statusText");
+    connect(
+        lineButton,
+        &QPushButton::clicked,
+        this,
+        [canvas]()
+        {
+            canvas->setTool(
+                BlueprintCanvas::Tool::Line
+            );
+        }
+    );
 
-    QLabel *zoom =
-        new QLabel("ZOOM: 100%");
+    // ========================================================
+    // SIDEBAR TOOL CONNECTIONS
+    // ========================================================
 
-    zoom->setObjectName("statusText");
+    connect(
+        selectToolButton,
+        &QPushButton::clicked,
+        this,
+        [canvas, selectButton]()
+        {
+            canvas->setTool(
+                BlueprintCanvas::Tool::Select
+            );
 
-    QLabel *status =
-        new QLabel("●  READY");
+            selectButton->setChecked(true);
+        }
+    );
 
-    status->setObjectName("readyStatus");
+    connect(
+        drawToolButton,
+        &QPushButton::clicked,
+        this,
+        [canvas, drawButton]()
+        {
+            canvas->setTool(
+                BlueprintCanvas::Tool::Draw
+            );
 
-    statusBar()->addWidget(coordinates);
-    statusBar()->addWidget(grid);
-    statusBar()->addWidget(zoom);
+            drawButton->setChecked(true);
+        }
+    );
 
-    statusBar()->addPermanentWidget(status);
-}
+    connect(
+        lineToolButton,
+        &QPushButton::clicked,
+        this,
+        [canvas, lineButton]()
+        {
+            canvas->setTool(
+                BlueprintCanvas::Tool::Line
+            );
 
-// ============================================================
-// Global Style
-// ============================================================
+            lineButton->setChecked(true);
+        }
+    );
 
-void MainWindow::setupStyle()
-{
+    // ========================================================
+    // PROJECT BUTTONS
+    // ========================================================
+
+    connect(
+    newProjectButton,
+    &QPushButton::clicked,
+    this,
+    [canvas, this]()
+    {
+        QMessageBox::StandardButton reply;
+
+        reply = QMessageBox::question(
+            this,
+            "New Project",
+            "Create a new project?\n"
+            "All unsaved changes will be lost.",
+            QMessageBox::Yes | QMessageBox::No
+        );
+
+        if (reply == QMessageBox::Yes)
+        {
+            canvas->clearCanvas();
+
+            setWindowTitle(
+                "EngineerNotebook - Untitled"
+            );
+        }
+    }
+);
+
+    connect(
+    openProjectButton,
+    &QPushButton::clicked,
+    this,
+    [canvas, this]()
+    {
+        QString fileName =
+            QFileDialog::getOpenFileName(
+                this,
+                "Open EngineerNotebook Project",
+                "",
+                "EngineerNotebook Project (*.enp)"
+            );
+
+        if (fileName.isEmpty())
+            return;
+
+        QFile file(fileName);
+
+        if (!file.open(
+                QIODevice::ReadOnly))
+        {
+            QMessageBox::critical(
+                this,
+                "Open Error",
+                "Could not open the project."
+            );
+
+            return;
+        }
+
+        QByteArray data =
+            file.readAll();
+
+        file.close();
+
+        QJsonParseError error;
+
+        QJsonDocument document =
+            QJsonDocument::fromJson(
+                data,
+                &error
+            );
+
+        if (error.error !=
+            QJsonParseError::NoError)
+        {
+            QMessageBox::critical(
+                this,
+                "Open Error",
+                "The project file is invalid."
+            );
+
+            return;
+        }
+
+        if (!document.isObject())
+        {
+            QMessageBox::critical(
+                this,
+                "Open Error",
+                "Invalid project format."
+            );
+
+            return;
+        }
+
+        QJsonObject projectObject =
+            document.object();
+
+        QJsonObject canvasObject =
+            projectObject["canvas"]
+                .toObject();
+
+        if (!canvas->loadFromJson(
+                canvasObject))
+        {
+            QMessageBox::critical(
+                this,
+                "Open Error",
+                "Could not load canvas data."
+            );
+
+            return;
+        }
+
+        setWindowTitle(
+            "EngineerNotebook - " +
+            QFileInfo(fileName).fileName()
+        );
+    }
+);
+
+    connect(
+    saveProjectButton,
+    &QPushButton::clicked,
+    this,
+    [canvas, this]()
+    {
+        QString fileName =
+            QFileDialog::getSaveFileName(
+                this,
+                "Save EngineerNotebook Project",
+                "",
+                "EngineerNotebook Project (*.enp)"
+            );
+
+        if (fileName.isEmpty())
+            return;
+
+        if (!fileName.endsWith(".enp"))
+        {
+            fileName += ".enp";
+        }
+
+        QJsonObject projectObject;
+
+        projectObject["application"] =
+            "EngineerNotebook";
+
+        projectObject["version"] =
+            "0.1";
+
+        QJsonObject canvasObject;
+
+        canvas->saveToJson(
+            canvasObject
+        );
+
+        projectObject["canvas"] =
+            canvasObject;
+
+        QJsonDocument document(
+            projectObject
+        );
+
+        QFile file(fileName);
+
+        if (!file.open(
+                QIODevice::WriteOnly))
+        {
+            QMessageBox::critical(
+                this,
+                "Save Error",
+                "Could not save the project."
+            );
+
+            return;
+        }
+
+        file.write(
+            document.toJson(
+                QJsonDocument::Indented
+            )
+        );
+
+        file.close();
+
+        setWindowTitle(
+            "EngineerNotebook - " +
+            QFileInfo(fileName).fileName()
+        );
+    }
+);
+
+    // ========================================================
+    // INITIAL TOOL
+    // ========================================================
+
+    canvas->setTool(
+        BlueprintCanvas::Tool::Select
+    );
+
+    // ========================================================
+    // STYLESHEET
+    // ========================================================
+
     setStyleSheet(R"(
-
-        /* =====================================================
-           MAIN WINDOW
-           ===================================================== */
-
         QMainWindow {
-            background-color: #071521;
+            background-color: #071A2B;
         }
 
-        /* =====================================================
-           MENU BAR
-           ===================================================== */
-
-        QMenuBar {
-            background-color: #06111B;
-            color: #A9DFFF;
-
-            border-bottom: 1px solid #16394D;
-
-            padding: 3px;
+        QWidget {
+            font-family: "Segoe UI";
+            font-size: 13px;
+            color: #C8E8F5;
         }
 
-        QMenuBar::item {
-            padding: 7px 14px;
-            background: transparent;
-        }
-
-        QMenuBar::item:selected {
-            background-color: #102B3D;
-        }
-
-        QMenu {
-            background-color: #0B1E2D;
-
-            color: #BFE8FF;
-
-            border: 1px solid #24546B;
-        }
-
-        QMenu::item {
-            padding: 8px 25px;
-        }
-
-        QMenu::item:selected {
-            background-color: #12384D;
-        }
-
-        /* =====================================================
-           SIDEBAR
-           ===================================================== */
-
-        #sidebar {
-            background-color: #081A28;
-
-            border-right: 1px solid #17394D;
+        #topBar {
+            background-color: #0B2235;
+            border-bottom: 1px solid #1A4357;
         }
 
         #appTitle {
-            color: #E2F6FF;
-
-            font-size: 20px;
+            font-size: 17px;
             font-weight: bold;
-
-            letter-spacing: 3px;
+            letter-spacing: 2px;
+            color: #7FDBFF;
         }
 
-        #appSubtitle {
-            color: #4FAED5;
-
-            font-size: 12px;
-            font-weight: bold;
-
-            letter-spacing: 5px;
+        #sidebar {
+            background-color: #091E30;
+            border-right: 1px solid #1A4357;
         }
 
         #sectionLabel {
-            color: #4E89A5;
-
-            font-size: 10px;
+            color: #4E8299;
+            font-size: 11px;
             font-weight: bold;
-
-            letter-spacing: 2px;
-
-            margin-top: 5px;
-            margin-bottom: 4px;
-        }
-
-        #newProjectButton {
-            background-color: #0D3347;
-
-            color: #8EDBFF;
-
-            border: 1px solid #28627D;
-
-            border-radius: 4px;
-
-            padding: 9px;
-
-            font-weight: bold;
-        }
-
-        #newProjectButton:hover {
-            background-color: #12465E;
-        }
-
-        #projectButton,
-        #pageButton {
-            background-color: transparent;
-
-            color: #8EBBD0;
-
-            border: none;
-
-            border-radius: 4px;
-
-            padding: 9px;
-
-            text-align: left;
-        }
-
-        #projectButton:hover,
-        #pageButton:hover {
-            background-color: #0D2A3B;
-
-            color: #D5F3FF;
-        }
-
-        #versionLabel {
-            color: #355D70;
-
-            font-size: 9px;
-        }
-
-        /* =====================================================
-           MAIN AREA
-           ===================================================== */
-
-        #mainArea {
-            background-color: #071521;
-        }
-
-        /* =====================================================
-           TOOLBAR
-           ===================================================== */
-
-        #toolbar {
-            background-color: #091B29;
-
-            border-bottom: 1px solid #17394D;
+            letter-spacing: 1px;
+            padding-top: 8px;
+            padding-bottom: 3px;
         }
 
         #toolButton {
-            background-color: #0C2636;
-
-            color: #8DBED3;
-
-            border: 1px solid #1B4357;
-
-            border-radius: 3px;
-
-            padding: 6px 12px;
+            background-color: #102D42;
+            border: 1px solid #24546B;
+            border-radius: 4px;
+            padding: 8px 14px;
+            color: #9BDDF3;
         }
 
         #toolButton:hover {
-            background-color: #12384D;
-
-            color: #D9F6FF;
+            background-color: #163B52;
+            border-color: #3D7894;
         }
 
-        #toolButton:pressed {
-            background-color: #19516A;
+        #toolButton:checked {
+            background-color: #164C68;
+            border-color: #54C7F5;
+            color: #FFFFFF;
         }
 
-        #documentName {
-            color: #6F9DB3;
-
-            font-size: 11px;
+        #sidebarButton {
+            background-color: transparent;
+            border: 1px solid transparent;
+            border-radius: 4px;
+            text-align: left;
+            padding: 9px 10px;
+            color: #9BBECD;
         }
 
-        /* =====================================================
-           STATUS BAR
-           ===================================================== */
-
-        QStatusBar {
-            background-color: #06111B;
-
-            color: #62899B;
-
-            border-top: 1px solid #17394D;
+        #sidebarButton:hover {
+            background-color: #102D42;
+            border-color: #1D465B;
+            color: #FFFFFF;
         }
 
-        #statusText {
-            color: #62899B;
-
-            padding-left: 12px;
-            padding-right: 20px;
+        #separator {
+            background-color: #1A4357;
+            max-height: 1px;
+            margin-top: 10px;
+            margin-bottom: 10px;
         }
 
-        #readyStatus {
-            color: #57C7A0;
-
-            padding-left: 15px;
-            padding-right: 15px;
+        #statusLabel {
+            color: #3E748A;
+            font-size: 10px;
+            letter-spacing: 1px;
         }
 
+        #blueprintCanvas {
+            background-color: #071A2B;
+        }
     )");
 }
