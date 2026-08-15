@@ -3,35 +3,125 @@
 #include <QPainter>
 #include <QPaintEvent>
 #include <QMouseEvent>
+#include <QResizeEvent>
+
+#include <QTextEdit>
+#include <QTextDocument>
+#include <QAbstractTextDocumentLayout>
+#include <QTextCursor>
+
+#include <QPen>
+#include <QBrush>
+#include <QFrame>
+#include <QPalette>
+#include <QFont>
+
+#include <QtMath>
 
 #include <QJsonArray>
 #include <QJsonObject>
+#include <QJsonValue>
 
 // ============================================================
-// Constructor
+// CONSTRUCTOR
 // ============================================================
 
 BlueprintCanvas::BlueprintCanvas(QWidget *parent)
     : QWidget(parent)
 {
-    setMinimumSize(600, 400);
-
     setMouseTracking(true);
-
     setFocusPolicy(Qt::StrongFocus);
+    setAttribute(Qt::WA_OpaquePaintEvent);
+    setMinimumSize(400, 300);
 
-    setCursor(Qt::CrossCursor);
+    // ========================================================
+    // ONE PERSISTENT INLINE EDITOR
+    // ========================================================
+
+    inlineEditor = new QTextEdit(this);
+
+    inlineEditor->setAcceptRichText(true);
+    inlineEditor->setFrameStyle(QFrame::NoFrame);
+
+    inlineEditor->setStyleSheet(R"(
+        QTextEdit {
+            background: rgba(5, 20, 30, 235);
+            color: #D9F4FF;
+            border: 1px solid #63D9FF;
+            border-radius: 5px;
+            padding: 7px;
+            selection-background-color: #17607A;
+            selection-color: #FFFFFF;
+            font-family: "Segoe UI";
+            font-size: 14px;
+        }
+
+        QTextEdit:focus {
+            border: 1px solid #7BE3FF;
+        }
+
+        QScrollBar:vertical {
+            width: 7px;
+            background: transparent;
+        }
+
+        QScrollBar::handle:vertical {
+            background: #24596D;
+            border-radius: 3px;
+            min-height: 20px;
+        }
+
+        QScrollBar::add-line:vertical,
+        QScrollBar::sub-line:vertical {
+            height: 0px;
+        }
+    )");
+
+    inlineEditor->hide();
+
+    connect(
+        inlineEditor,
+        &QTextEdit::textChanged,
+        this,
+        [this]()
+        {
+            if (!inlineEditor)
+                return;
+
+            if (selectedTextIndex < 0 ||
+                selectedTextIndex >= textBoxes.size())
+            {
+                return;
+            }
+
+            textBoxes[selectedTextIndex].html = inlineEditor->toHtml();
+
+            emit textSelected(
+                inlineEditor->toPlainText()
+            );
+
+            update();
+        }
+    );
 }
 
 // ============================================================
-// Tool System
+// TOOL
 // ============================================================
 
 void BlueprintCanvas::setTool(Tool tool)
 {
-    activeTool = tool;
+    if (activeTool == tool)
+        return;
+
+    finishTextEditing();
 
     drawing = false;
+    resizingTextBox = false;
+
+    unsetCursor();
+
+    activeTool = tool;
 
     update();
 }
@@ -42,159 +132,29 @@ BlueprintCanvas::Tool BlueprintCanvas::currentTool() const
 }
 
 // ============================================================
-// Clear Canvas
+// CLEAR
 // ============================================================
 
 void BlueprintCanvas::clearCanvas()
 {
+    finishTextEditing();
+
     strokes.clear();
     lines.clear();
+    textBoxes.clear();
+
+    selectedTextIndex = -1;
 
     drawing = false;
+    resizingTextBox = false;
+
+    unsetCursor();
 
     update();
 }
 
 // ============================================================
-// SAVE TO JSON
-// ============================================================
-
-bool BlueprintCanvas::saveToJson(QJsonObject &json) const
-{
-    // --------------------------------------------------------
-    // Freehand strokes
-    // --------------------------------------------------------
-
-    QJsonArray strokesArray;
-
-    for (const QList<QPoint> &stroke : strokes)
-    {
-        QJsonArray pointsArray;
-
-        for (const QPoint &point : stroke)
-        {
-            QJsonObject pointObject;
-
-            pointObject["x"] = point.x();
-            pointObject["y"] = point.y();
-
-            pointsArray.append(pointObject);
-        }
-
-        strokesArray.append(pointsArray);
-    }
-
-    json["strokes"] = strokesArray;
-
-    // --------------------------------------------------------
-    // Lines
-    // --------------------------------------------------------
-
-    QJsonArray linesArray;
-
-    for (const QLine &line : lines)
-    {
-        QJsonObject lineObject;
-
-        lineObject["x1"] = line.x1();
-        lineObject["y1"] = line.y1();
-
-        lineObject["x2"] = line.x2();
-        lineObject["y2"] = line.y2();
-
-        linesArray.append(lineObject);
-    }
-
-    json["lines"] = linesArray;
-
-    return true;
-}
-
-// ============================================================
-// LOAD FROM JSON
-// ============================================================
-
-bool BlueprintCanvas::loadFromJson(const QJsonObject &json)
-{
-    strokes.clear();
-    lines.clear();
-
-    // --------------------------------------------------------
-    // Load strokes
-    // --------------------------------------------------------
-
-    QJsonArray strokesArray =
-        json["strokes"].toArray();
-
-    for (const QJsonValue &strokeValue : strokesArray)
-    {
-        QJsonArray pointsArray =
-            strokeValue.toArray();
-
-        QList<QPoint> stroke;
-
-        for (const QJsonValue &pointValue : pointsArray)
-        {
-            QJsonObject pointObject =
-                pointValue.toObject();
-
-            int x =
-                pointObject["x"].toInt();
-
-            int y =
-                pointObject["y"].toInt();
-
-            stroke.append(
-                QPoint(x, y)
-            );
-        }
-
-        strokes.append(stroke);
-    }
-
-    // --------------------------------------------------------
-    // Load lines
-    // --------------------------------------------------------
-
-    QJsonArray linesArray =
-        json["lines"].toArray();
-
-    for (const QJsonValue &lineValue : linesArray)
-    {
-        QJsonObject lineObject =
-            lineValue.toObject();
-
-        int x1 =
-            lineObject["x1"].toInt();
-
-        int y1 =
-            lineObject["y1"].toInt();
-
-        int x2 =
-            lineObject["x2"].toInt();
-
-        int y2 =
-            lineObject["y2"].toInt();
-
-        lines.append(
-            QLine(
-                x1,
-                y1,
-                x2,
-                y2
-            )
-        );
-    }
-
-    drawing = false;
-
-    update();
-
-    return true;
-}
-
-// ============================================================
-// Paint
+// PAINT
 // ============================================================
 
 void BlueprintCanvas::paintEvent(QPaintEvent *event)
@@ -204,35 +164,34 @@ void BlueprintCanvas::paintEvent(QPaintEvent *event)
     QPainter painter(this);
 
     painter.setRenderHint(
-        QPainter::Antialiasing
+        QPainter::Antialiasing,
+        true
     );
 
     painter.fillRect(
         rect(),
-        QColor("#071A2B")
+        QColor("#061923")
     );
 
     drawGrid(painter);
-
-    drawAxes(painter);
-
+    drawBlueprintBorder(painter);
     drawEngineeringMarks(painter);
-
     drawStrokes(painter);
-
     drawLines(painter);
+    drawTextBoxes(painter);
 
-    // --------------------------------------------------------
-    // Line preview
-    // --------------------------------------------------------
+    // ========================================================
+    // LINE PREVIEW
+    // ========================================================
 
-    if (activeTool == Tool::Line && drawing)
+    if (drawing && activeTool == Tool::Line)
     {
         QPen previewPen(
-            QColor("#7FDBFF"),
-            2,
-            Qt::DashLine
+            QColor("#8DE7FF")
         );
+
+        previewPen.setWidth(2);
+        previewPen.setStyle(Qt::DashLine);
 
         painter.setPen(previewPen);
 
@@ -244,23 +203,32 @@ void BlueprintCanvas::paintEvent(QPaintEvent *event)
 }
 
 // ============================================================
-// Grid
+// GRID
 // ============================================================
 
 void BlueprintCanvas::drawGrid(QPainter &painter)
 {
-    const int smallGrid = 20;
-    const int largeGrid = 100;
+    painter.save();
 
-    painter.setPen(
-        QPen(
-            QColor("#103247"),
-            1
-        )
+    const int smallGrid = 20;
+    const int majorGrid = 100;
+
+    QPen smallPen(
+        QColor("#0C2E3C")
+    );
+
+    QPen majorPen(
+        QColor("#174351")
     );
 
     for (int x = 0; x <= width(); x += smallGrid)
     {
+        painter.setPen(
+            x % majorGrid == 0
+                ? majorPen
+                : smallPen
+        );
+
         painter.drawLine(
             x,
             0,
@@ -271,6 +239,12 @@ void BlueprintCanvas::drawGrid(QPainter &painter)
 
     for (int y = 0; y <= height(); y += smallGrid)
     {
+        painter.setPen(
+            y % majorGrid == 0
+                ? majorPen
+                : smallPen
+        );
+
         painter.drawLine(
             0,
             y,
@@ -279,153 +253,139 @@ void BlueprintCanvas::drawGrid(QPainter &painter)
         );
     }
 
-    painter.setPen(
-        QPen(
-            QColor("#1A4357"),
-            1
-        )
-    );
-
-    for (int x = 0; x <= width(); x += largeGrid)
-    {
-        painter.drawLine(
-            x,
-            0,
-            x,
-            height()
-        );
-    }
-
-    for (int y = 0; y <= height(); y += largeGrid)
-    {
-        painter.drawLine(
-            0,
-            y,
-            width(),
-            y
-        );
-    }
+    painter.restore();
 }
 
 // ============================================================
-// Axes
+// BORDER
 // ============================================================
 
-void BlueprintCanvas::drawAxes(QPainter &painter)
+void BlueprintCanvas::drawBlueprintBorder(QPainter &painter)
 {
-    const int originX = 100;
-    const int originY = 100;
+    painter.save();
 
-    painter.setPen(
-        QPen(
-            QColor("#3A7895"),
-            1
+    QPen borderPen(
+        QColor("#286276")
+    );
+
+    borderPen.setWidth(1);
+
+    painter.setPen(borderPen);
+    painter.setBrush(Qt::NoBrush);
+
+    painter.drawRect(
+        rect().adjusted(
+            8,
+            8,
+            -9,
+            -9
         )
     );
 
-    painter.drawLine(
-        originX,
-        originY,
-        width(),
-        originY
+    QPen innerPen(
+        QColor("#123A49")
     );
 
-    painter.drawLine(
-        originX,
-        originY,
-        originX,
-        height()
+    innerPen.setWidth(1);
+    innerPen.setStyle(Qt::DashLine);
+
+    painter.setPen(innerPen);
+
+    painter.drawRect(
+        rect().adjusted(
+            15,
+            15,
+            -16,
+            -16
+        )
     );
 
-    painter.setBrush(
-        QColor("#54C7F5")
-    );
-
-    painter.drawEllipse(
-        originX - 3,
-        originY - 3,
-        6,
-        6
-    );
-
-    painter.setPen(
-        QColor("#5595B1")
-    );
-
-    painter.drawText(
-        width() - 25,
-        originY - 8,
-        "X"
-    );
-
-    painter.drawText(
-        originX + 8,
-        20,
-        "Y"
-    );
-
-    painter.drawText(
-        originX + 8,
-        originY + 18,
-        "0"
-    );
+    painter.restore();
 }
 
 // ============================================================
-// Engineering Marks
+// ENGINEERING MARKS
 // ============================================================
 
 void BlueprintCanvas::drawEngineeringMarks(QPainter &painter)
 {
-    painter.setPen(
-        QPen(
-            QColor("#24546B"),
-            1
-        )
+    painter.save();
+
+    QPen pen(
+        QColor("#2C687B")
     );
 
-    painter.drawLine(
-        30,
-        30,
-        80,
-        30
-    );
+    pen.setWidth(1);
 
-    painter.drawLine(
-        30,
-        30,
-        30,
-        80
-    );
+    painter.setPen(pen);
 
-    painter.drawText(
-        38,
-        48,
-        "REF"
-    );
+    const int spacing = 100;
+
+    for (int x = spacing; x < width(); x += spacing)
+    {
+        painter.drawLine(
+            x,
+            8,
+            x,
+            16
+        );
+
+        painter.drawLine(
+            x,
+            height() - 16,
+            x,
+            height() - 8
+        );
+    }
+
+    for (int y = spacing; y < height(); y += spacing)
+    {
+        painter.drawLine(
+            8,
+            y,
+            16,
+            y
+        );
+
+        painter.drawLine(
+            width() - 16,
+            y,
+            width() - 8,
+            y
+        );
+    }
+
+    painter.restore();
 }
 
 // ============================================================
-// Draw Strokes
+// STROKES
 // ============================================================
 
 void BlueprintCanvas::drawStrokes(QPainter &painter)
 {
+    painter.save();
+
     QPen pen(
-        QColor("#7FDBFF"),
-        3
+        QColor("#75D9F4")
     );
 
+    pen.setWidth(2);
     pen.setCapStyle(Qt::RoundCap);
-
     pen.setJoinStyle(Qt::RoundJoin);
 
     painter.setPen(pen);
 
     for (const QList<QPoint> &stroke : strokes)
     {
-        if (stroke.size() < 2)
+        if (stroke.size() == 1)
+        {
+            painter.drawPoint(
+                stroke.first()
+            );
+
             continue;
+        }
 
         for (int i = 1; i < stroke.size(); ++i)
         {
@@ -435,22 +395,24 @@ void BlueprintCanvas::drawStrokes(QPainter &painter)
             );
         }
     }
+
+    painter.restore();
 }
 
 // ============================================================
-// Draw Lines
+// LINES
 // ============================================================
 
 void BlueprintCanvas::drawLines(QPainter &painter)
 {
+    painter.save();
+
     QPen pen(
-        QColor("#9BE7FF"),
-        3
+        QColor("#75D9F4")
     );
 
-    pen.setCapStyle(
-        Qt::RoundCap
-    );
+    pen.setWidth(2);
+    pen.setCapStyle(Qt::RoundCap);
 
     painter.setPen(pen);
 
@@ -458,119 +420,678 @@ void BlueprintCanvas::drawLines(QPainter &painter)
     {
         painter.drawLine(line);
     }
+
+    painter.restore();
 }
 
 // ============================================================
-// Mouse Press
+// TEXT BOXES
 // ============================================================
 
-void BlueprintCanvas::mousePressEvent(QMouseEvent *event)
+void BlueprintCanvas::drawTextBoxes(QPainter &painter)
 {
-    if (event->button() != Qt::LeftButton)
+    painter.save();
+
+    for (int i = 0; i < textBoxes.size(); ++i)
+    {
+        const TextBox &box = textBoxes[i];
+        const QRect r = box.rect;
+
+        const bool selected =
+            i == selectedTextIndex;
+
+        // ====================================================
+        // BOX
+        // ====================================================
+
+        QPen border(
+            selected
+                ? QColor("#70DEFF")
+                : QColor("#285E72")
+        );
+
+        border.setWidth(
+            selected ? 2 : 1
+        );
+
+        painter.setPen(border);
+
+        painter.setBrush(
+            QColor(
+                5,
+                20,
+                30,
+                selected ? 225 : 190
+            )
+        );
+
+        painter.drawRoundedRect(
+            r,
+            6,
+            6
+        );
+
+        // ====================================================
+        // TEXT
+        // ====================================================
+
+        const bool editorVisible =
+            inlineEditor &&
+            i == selectedTextIndex &&
+            !inlineEditor->isHidden();
+
+        if (!editorVisible)
+        {
+            QTextDocument document;
+
+            if (box.html.isEmpty())
+            {
+                document.setPlainText("");
+            }
+            else
+            {
+                document.setHtml(
+                    box.html
+                );
+            }
+
+            document.setTextWidth(
+                qMax(
+                    20,
+                    r.width() - 16
+                )
+            );
+
+            QAbstractTextDocumentLayout::PaintContext context;
+
+            context.palette.setColor(
+                QPalette::Text,
+                QColor("#C8E8F5")
+            );
+
+            painter.save();
+
+            painter.translate(
+                r.topLeft() +
+                QPoint(8, 6)
+            );
+
+            document.documentLayout()->draw(
+                &painter,
+                context
+            );
+
+            painter.restore();
+        }
+
+        // ====================================================
+        // RESIZE HANDLE
+        // ====================================================
+
+        if (selected)
+        {
+            const int handleSize = 9;
+
+            painter.setPen(Qt::NoPen);
+
+            painter.setBrush(
+                QColor("#72E0FF")
+            );
+
+            painter.drawRoundedRect(
+                r.right() - handleSize,
+                r.bottom() - handleSize,
+                handleSize,
+                handleSize,
+                2,
+                2
+            );
+        }
+    }
+
+    painter.restore();
+}
+
+// ============================================================
+// HIT TEST
+// ============================================================
+
+int BlueprintCanvas::textBoxAt(
+    const QPoint &position
+) const
+{
+    for (int i = textBoxes.size() - 1;
+         i >= 0;
+         --i)
+    {
+        if (textBoxes[i].rect.contains(position))
+        {
+            return i;
+        }
+    }
+
+    return -1;
+}
+
+// ============================================================
+// RESIZE HANDLE
+// ============================================================
+
+bool BlueprintCanvas::resizeHandleAt(
+    const QPoint &position
+) const
+{
+    if (selectedTextIndex < 0 ||
+        selectedTextIndex >= textBoxes.size())
+    {
+        return false;
+    }
+
+    const QRect r =
+        textBoxes[selectedTextIndex].rect;
+
+    QRect handle(
+        r.right() - 18,
+        r.bottom() - 18,
+        36,
+        36
+    );
+
+    return handle.contains(position);
+}
+
+// ============================================================
+// CREATE TEXT
+// ============================================================
+
+void BlueprintCanvas::createTextBox(
+    const QPoint &position
+)
+{
+    TextBox box;
+
+    const int boxWidth = 240;
+    const int boxHeight = 90;
+
+    const int maxX =
+        qMax(
+            20,
+            width() - boxWidth - 20
+        );
+
+    const int maxY =
+        qMax(
+            20,
+            height() - boxHeight - 20
+        );
+
+    const int x =
+        qBound(
+            20,
+            position.x(),
+            maxX
+        );
+
+    const int y =
+        qBound(
+            20,
+            position.y(),
+            maxY
+        );
+
+    box.rect = QRect(
+        x,
+        y,
+        boxWidth,
+        boxHeight
+    );
+
+    box.html =
+        "<p style=\"margin:0;\">"
+        "Type here..."
+        "</p>";
+
+    textBoxes.append(box);
+
+    selectedTextIndex =
+        textBoxes.size() - 1;
+
+    startTextEditing(
+        selectedTextIndex
+    );
+}
+
+// ============================================================
+// START TEXT EDITING
+// ============================================================
+
+void BlueprintCanvas::startTextEditing(
+    int index
+)
+{
+    if (index < 0 ||
+        index >= textBoxes.size() ||
+        !inlineEditor)
+    {
         return;
-
-    QPoint position =
-        event->position().toPoint();
-
-    // --------------------------------------------------------
-    // DRAW
-    // --------------------------------------------------------
-
-    if (activeTool == Tool::Draw)
-    {
-        drawing = true;
-
-        QList<QPoint> stroke;
-
-        stroke.append(position);
-
-        strokes.append(stroke);
-
-        lastPoint = position;
     }
 
-    // --------------------------------------------------------
-    // LINE
-    // --------------------------------------------------------
+    selectedTextIndex = index;
 
-    else if (activeTool == Tool::Line)
+    inlineEditor->blockSignals(true);
+
+    inlineEditor->setHtml(
+        textBoxes[index].html
+    );
+
+    inlineEditor->blockSignals(false);
+
+    updateInlineEditorGeometry();
+
+    inlineEditor->show();
+    inlineEditor->raise();
+
+    inlineEditor->setFocus(
+        Qt::MouseFocusReason
+    );
+
+    QTextDocument document;
+
+    document.setHtml(
+        textBoxes[index].html
+    );
+
+    if (document.toPlainText().trimmed() ==
+        "Type here...")
     {
-        drawing = true;
-
-        lineStart = position;
-
-        lineEnd = position;
+        inlineEditor->selectAll();
     }
+
+    emit editorChanged(
+        inlineEditor
+    );
+
+    emit textSelected(
+        inlineEditor->toPlainText()
+    );
 
     update();
 }
 
 // ============================================================
-// Mouse Move
+// FINISH TEXT EDITING
 // ============================================================
 
-void BlueprintCanvas::mouseMoveEvent(QMouseEvent *event)
+void BlueprintCanvas::finishTextEditing()
 {
-    QPoint position =
+    if (!inlineEditor)
+        return;
+
+    if (selectedTextIndex >= 0 &&
+        selectedTextIndex < textBoxes.size())
+    {
+        textBoxes[selectedTextIndex].html =
+            inlineEditor->toHtml();
+    }
+
+    inlineEditor->hide();
+
+    emit editorChanged(nullptr);
+
+    update();
+}
+
+// ============================================================
+// EDITOR GEOMETRY
+// ============================================================
+
+void BlueprintCanvas::updateInlineEditorGeometry()
+{
+    if (!inlineEditor ||
+        selectedTextIndex < 0 ||
+        selectedTextIndex >= textBoxes.size())
+    {
+        return;
+    }
+
+    inlineEditor->setGeometry(
+        textBoxes[selectedTextIndex]
+            .rect
+            .adjusted(
+                2,
+                2,
+                -2,
+                -2
+            )
+    );
+}
+
+// ============================================================
+// RESIZE EVENT
+// ============================================================
+
+void BlueprintCanvas::resizeEvent(
+    QResizeEvent *event
+)
+{
+    QWidget::resizeEvent(event);
+
+    updateInlineEditorGeometry();
+}
+
+// ============================================================
+// MOUSE PRESS
+// ============================================================
+
+void BlueprintCanvas::mousePressEvent(
+    QMouseEvent *event
+)
+{
+    const QPoint position =
         event->position().toPoint();
 
-    // --------------------------------------------------------
-    // DRAW
-    // --------------------------------------------------------
+    // ========================================================
+    // RESIZE
+    // ========================================================
 
-    if (activeTool == Tool::Draw && drawing)
+    if (selectedTextIndex >= 0 &&
+        resizeHandleAt(position))
     {
-        if (!strokes.isEmpty())
+        finishTextEditing();
+
+        resizingTextBox = true;
+
+        resizeStart = position;
+
+        resizeOriginalRect =
+            textBoxes[selectedTextIndex].rect;
+
+        setCursor(
+            Qt::SizeFDiagCursor
+        );
+
+        event->accept();
+
+        return;
+    }
+
+    // ========================================================
+    // TEXT TOOL
+    // ========================================================
+
+    if (activeTool == Tool::Text)
+    {
+        const int index =
+            textBoxAt(position);
+
+        if (index >= 0)
         {
-            strokes.last().append(position);
+            startTextEditing(index);
+
+            event->accept();
+
+            return;
         }
+
+        createTextBox(position);
+
+        event->accept();
+
+        return;
+    }
+
+    // ========================================================
+    // SELECT
+    // ========================================================
+
+    if (activeTool == Tool::Select)
+    {
+        const int index =
+            textBoxAt(position);
+
+        if (index >= 0)
+        {
+            startTextEditing(index);
+
+            event->accept();
+
+            return;
+        }
+
+        finishTextEditing();
+
+        selectedTextIndex = -1;
+
+        update();
+
+        event->accept();
+
+        return;
+    }
+
+    // ========================================================
+    // DRAW
+    // ========================================================
+
+    if (activeTool == Tool::Draw)
+    {
+        finishTextEditing();
+
+        selectedTextIndex = -1;
+
+        drawing = true;
+
+        lastPoint = position;
+
+        strokes.append(
+            QList<QPoint>()
+        );
+
+        strokes.last().append(
+            position
+        );
+
+        update();
+
+        event->accept();
+
+        return;
+    }
+
+    // ========================================================
+    // LINE
+    // ========================================================
+
+    if (activeTool == Tool::Line)
+    {
+        finishTextEditing();
+
+        selectedTextIndex = -1;
+
+        drawing = true;
+
+        lineStart = position;
+        lineEnd = position;
+
+        update();
+
+        event->accept();
+
+        return;
+    }
+
+    QWidget::mousePressEvent(event);
+}
+
+// ============================================================
+// MOUSE MOVE
+// ============================================================
+
+void BlueprintCanvas::mouseMoveEvent(
+    QMouseEvent *event
+)
+{
+    const QPoint position =
+        event->position().toPoint();
+
+    hoverPosition = position;
+
+    // ========================================================
+    // RESIZE
+    // ========================================================
+
+    if (resizingTextBox &&
+        selectedTextIndex >= 0 &&
+        selectedTextIndex < textBoxes.size())
+    {
+        const QPoint delta =
+            position - resizeStart;
+
+        QRect r =
+            resizeOriginalRect;
+
+        const int newWidth =
+            qMax(
+                120,
+                resizeOriginalRect.width() +
+                delta.x()
+            );
+
+        const int newHeight =
+            qMax(
+                50,
+                resizeOriginalRect.height() +
+                delta.y()
+            );
+
+        r.setWidth(newWidth);
+        r.setHeight(newHeight);
+
+        if (r.right() > width() - 10)
+        {
+            r.setRight(
+                width() - 10
+            );
+        }
+
+        if (r.bottom() > height() - 10)
+        {
+            r.setBottom(
+                height() - 10
+            );
+        }
+
+        textBoxes[selectedTextIndex].rect =
+            r;
+
+        updateInlineEditorGeometry();
+
+        update();
+
+        event->accept();
+
+        return;
+    }
+
+    // ========================================================
+    // RESIZE CURSOR
+    // ========================================================
+
+    if (selectedTextIndex >= 0 &&
+        resizeHandleAt(position))
+    {
+        setCursor(
+            Qt::SizeFDiagCursor
+        );
+    }
+    else
+    {
+        unsetCursor();
+    }
+
+    // ========================================================
+    // NOTHING DRAWING
+    // ========================================================
+
+    if (!drawing)
+    {
+        QWidget::mouseMoveEvent(event);
+
+        return;
+    }
+
+    // ========================================================
+    // FREE DRAW
+    // ========================================================
+
+    if (activeTool == Tool::Draw)
+    {
+        if (strokes.isEmpty())
+            return;
+
+        strokes.last().append(
+            position
+        );
 
         lastPoint = position;
 
         update();
+
+        event->accept();
+
+        return;
     }
 
-    // --------------------------------------------------------
+    // ========================================================
     // LINE
-    // --------------------------------------------------------
+    // ========================================================
 
-    else if (activeTool == Tool::Line && drawing)
+    if (activeTool == Tool::Line)
     {
         lineEnd = position;
 
         update();
+
+        event->accept();
+
+        return;
     }
 }
 
 // ============================================================
-// Mouse Release
+// MOUSE RELEASE
 // ============================================================
 
-void BlueprintCanvas::mouseReleaseEvent(QMouseEvent *event)
+void BlueprintCanvas::mouseReleaseEvent(
+    QMouseEvent *event
+)
 {
-    if (event->button() != Qt::LeftButton)
-        return;
-
-    // --------------------------------------------------------
-    // DRAW
-    // --------------------------------------------------------
-
-    if (activeTool == Tool::Draw)
+    if (resizingTextBox)
     {
-        drawing = false;
+        resizingTextBox = false;
+
+        unsetCursor();
+
+        update();
+
+        event->accept();
+
+        return;
     }
 
-    // --------------------------------------------------------
-    // LINE
-    // --------------------------------------------------------
-
-    else if (activeTool == Tool::Line)
+    if (!drawing)
     {
-        if (drawing)
-        {
-            lineEnd =
-                event->position().toPoint();
+        QWidget::mouseReleaseEvent(event);
 
+        return;
+    }
+
+    drawing = false;
+
+    if (activeTool == Tool::Line)
+    {
+        if (lineStart != lineEnd)
+        {
             lines.append(
                 QLine(
                     lineStart,
@@ -578,9 +1099,312 @@ void BlueprintCanvas::mouseReleaseEvent(QMouseEvent *event)
                 )
             );
         }
-
-        drawing = false;
-
-        update();
     }
+
+    update();
+
+    event->accept();
+}
+
+// ============================================================
+// LEAVE
+// ============================================================
+
+void BlueprintCanvas::leaveEvent(
+    QEvent *event
+)
+{
+    Q_UNUSED(event);
+
+    unsetCursor();
+}
+
+// ============================================================
+// TEXT ACCESS
+// ============================================================
+
+QString BlueprintCanvas::selectedText() const
+{
+    if (selectedTextIndex < 0 ||
+        selectedTextIndex >= textBoxes.size())
+    {
+        return QString();
+    }
+
+    if (inlineEditor &&
+        !inlineEditor->isHidden())
+    {
+        return inlineEditor->toPlainText();
+    }
+
+    QTextDocument document;
+
+    document.setHtml(
+        textBoxes[selectedTextIndex].html
+    );
+
+    return document.toPlainText();
+}
+
+// ============================================================
+// SET SELECTED TEXT
+// ============================================================
+
+void BlueprintCanvas::setSelectedText(
+    const QString &text
+)
+{
+    if (selectedTextIndex < 0 ||
+        selectedTextIndex >= textBoxes.size())
+    {
+        return;
+    }
+
+    if (inlineEditor &&
+        !inlineEditor->isHidden())
+    {
+        QTextCursor cursor =
+            inlineEditor->textCursor();
+
+        cursor.insertText(text);
+
+        inlineEditor->setTextCursor(
+            cursor
+        );
+
+        return;
+    }
+
+    textBoxes[selectedTextIndex].html =
+        "<p style=\"margin:0;\">" +
+        text.toHtmlEscaped() +
+        "</p>";
+
+    update();
+}
+
+// ============================================================
+// SAVE
+// ============================================================
+
+bool BlueprintCanvas::saveToJson(
+    QJsonObject &json
+) const
+{
+    QJsonArray textArray;
+
+    for (const TextBox &box : textBoxes)
+    {
+        QJsonObject object;
+
+        object["x"] =
+            box.rect.x();
+
+        object["y"] =
+            box.rect.y();
+
+        object["width"] =
+            box.rect.width();
+
+        object["height"] =
+            box.rect.height();
+
+        object["html"] =
+            box.html;
+
+        QTextDocument document;
+
+        document.setHtml(
+            box.html
+        );
+
+        object["text"] =
+            document.toPlainText();
+
+        textArray.append(object);
+    }
+
+    json["textBoxes"] =
+        textArray;
+
+    // ========================================================
+    // LINES
+    // ========================================================
+
+    QJsonArray lineArray;
+
+    for (const QLine &line : lines)
+    {
+        QJsonObject object;
+
+        object["x1"] =
+            line.x1();
+
+        object["y1"] =
+            line.y1();
+
+        object["x2"] =
+            line.x2();
+
+        object["y2"] =
+            line.y2();
+
+        lineArray.append(object);
+    }
+
+    json["lines"] =
+        lineArray;
+
+    // ========================================================
+    // FREE DRAWING
+    // ========================================================
+
+    QJsonArray strokeArray;
+
+    for (const QList<QPoint> &stroke : strokes)
+    {
+        QJsonArray pointArray;
+
+        for (const QPoint &point : stroke)
+        {
+            QJsonObject pointObject;
+
+            pointObject["x"] =
+                point.x();
+
+            pointObject["y"] =
+                point.y();
+
+            pointArray.append(
+                pointObject
+            );
+        }
+
+        strokeArray.append(
+            pointArray
+        );
+    }
+
+    json["strokes"] =
+        strokeArray;
+
+    return true;
+}
+
+// ============================================================
+// LOAD
+// ============================================================
+
+bool BlueprintCanvas::loadFromJson(
+    const QJsonObject &json
+)
+{
+    finishTextEditing();
+
+    strokes.clear();
+    lines.clear();
+    textBoxes.clear();
+
+    selectedTextIndex = -1;
+
+    // ========================================================
+    // TEXT BOXES
+    // ========================================================
+
+    const QJsonArray textArray =
+        json["textBoxes"].toArray();
+
+    for (const QJsonValue &value : textArray)
+    {
+        const QJsonObject object =
+            value.toObject();
+
+        TextBox box;
+
+        box.rect =
+            QRect(
+                object["x"].toInt(),
+                object["y"].toInt(),
+                object["width"].toInt(),
+                object["height"].toInt()
+            );
+
+        if (object.contains("html") &&
+            object["html"].isString())
+        {
+            box.html =
+                object["html"].toString();
+        }
+        else
+        {
+            const QString oldText =
+                object["text"].toString();
+
+            box.html =
+                "<p style=\"margin:0;\">" +
+                oldText.toHtmlEscaped() +
+                "</p>";
+        }
+
+        textBoxes.append(box);
+    }
+
+    // ========================================================
+    // LINES
+    // ========================================================
+
+    const QJsonArray lineArray =
+        json["lines"].toArray();
+
+    for (const QJsonValue &value : lineArray)
+    {
+        const QJsonObject object =
+            value.toObject();
+
+        lines.append(
+            QLine(
+                object["x1"].toInt(),
+                object["y1"].toInt(),
+                object["x2"].toInt(),
+                object["y2"].toInt()
+            )
+        );
+    }
+
+    // ========================================================
+    // STROKES
+    // ========================================================
+
+    const QJsonArray strokeArray =
+        json["strokes"].toArray();
+
+    for (const QJsonValue &strokeValue : strokeArray)
+    {
+        const QJsonArray pointArray =
+            strokeValue.toArray();
+
+        QList<QPoint> stroke;
+
+        for (const QJsonValue &pointValue : pointArray)
+        {
+            const QJsonObject point =
+                pointValue.toObject();
+
+            stroke.append(
+                QPoint(
+                    point["x"].toInt(),
+                    point["y"].toInt()
+                )
+            );
+        }
+
+        if (!stroke.isEmpty())
+        {
+            strokes.append(stroke);
+        }
+    }
+
+    update();
+
+    return true;
 }

@@ -1,17 +1,11 @@
 # ninja log v7
-4	167	8084492295156903	EngineerNotebook_autogen/timestamp	3eaa94c4bbd9c43d
-4	167	8084492295156903	EngineerNotebook_autogen/mocs_compilation.cpp	3eaa94c4bbd9c43d
-4	167	8084492295156903	D:/Engineersnotes/build/EngineerNotebook_autogen/timestamp	3eaa94c4bbd9c43d
-4	167	8084492295156903	D:/Engineersnotes/build/EngineerNotebook_autogen/mocs_compilation.cpp	3eaa94c4bbd9c43d
-170	254	8084492295538532	CMakeFiles/EngineerNotebook.dir/EngineerNotebook_autogen/mocs_compilation.cpp.obj	64468f2cc1bd0750
-177	1962	8084492295604208	CMakeFiles/EngineerNotebook.dir/src/main.cpp.obj	f8721bc33bd5798e
-183	2131	8084492295659629	CMakeFiles/EngineerNotebook.dir/src/MainWindow.cpp.obj	a158ec3c3f00c0cc
-189	2338	8084492295729298	CMakeFiles/EngineerNotebook.dir/src/Canvas/BlueprintCanvas.cpp.obj	e7052e07480f2f70
-2339	2547	8084492317220197	EngineerNotebook.exe	5897bf2fa5376767
-9	120	8084494608159039	EngineerNotebook_autogen/timestamp	3eaa94c4bbd9c43d
-9	120	8084494608159039	EngineerNotebook_autogen/mocs_compilation.cpp	3eaa94c4bbd9c43d
-9	120	8084494608159039	D:/Engineersnotes/build/EngineerNotebook_autogen/timestamp	3eaa94c4bbd9c43d
-9	120	8084494608159039	D:/Engineersnotes/build/EngineerNotebook_autogen/mocs_compilation.cpp	3eaa94c4bbd9c43d
-126	2316	8084494609326282	CMakeFiles/EngineerNotebook.dir/src/Canvas/BlueprintCanvas.cpp.obj	e7052e07480f2f70
-120	2459	8084494609276284	CMakeFiles/EngineerNotebook.dir/src/MainWindow.cpp.obj	a158ec3c3f00c0cc
-2460	2829	8084494632668948	EngineerNotebook.exe	5897bf2fa5376767
+3	623	8084590882186346	EngineerNotebook_autogen/timestamp	3eaa94c4bbd9c43d
+3	623	8084590882186346	EngineerNotebook_autogen/mocs_compilation.cpp	3eaa94c4bbd9c43d
+3	623	8084590882186346	D:/Engineersnotes/build/EngineerNotebook_autogen/timestamp	3eaa94c4bbd9c43d
+3	623	8084590882186346	D:/Engineersnotes/build/EngineerNotebook_autogen/mocs_compilation.cpp	3eaa94c4bbd9c43d
+633	3097	8084590882682668	CMakeFiles/EngineerNotebook.dir/src/main.cpp.obj	313e0e422463d77f
+627	3431	8084590882626977	CMakeFiles/EngineerNotebook.dir/EngineerNotebook_autogen/mocs_compilation.cpp.obj	2aa914ff6059aa95
+639	4017	8084590882737502	CMakeFiles/EngineerNotebook.dir/src/MainWindow.cpp.obj	1eff0db36e4ab78d
+652	4142	8084590882873321	CMakeFiles/EngineerNotebook.dir/src/Canvas/TextEditor.cpp.obj	8abdafbba5897dfc
+645	4248	8084590882802613	CMakeFiles/EngineerNotebook.dir/src/Canvas/BlueprintCanvas.cpp.obj	ae21c14d43554705
+4248	5804	8084590918831910	EngineerNotebook.exe	4adbc33e8949f655
